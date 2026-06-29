@@ -597,14 +597,19 @@ void runAdminMenu() {
       return;
     }
 
-    if (k == '1') {
-      addFingerprint();
-    } else if (k == '2') {
-      deleteFingerprint();
-    } else if (k == '3') {
-      setNewPassword(userPass, "USER PIN");
-    } else if (k == '4') {
-      setNewPassword(adminPass, "ADMIN PIN");
+    switch (k) {
+      case '1': 
+        addFingerprint();
+        break;
+      case '2': 
+        deleteFingerprint();
+        break;
+      case '3': 
+        setNewPassword(userPass, "USER PIN");
+        break;
+      case '4': 
+        setNewPassword(adminPass, "ADMIN PIN");
+        break;
     }
   }
 }
