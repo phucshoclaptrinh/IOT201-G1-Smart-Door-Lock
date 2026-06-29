@@ -1,13 +1,3 @@
-/************************************************************
- * Smart Door Lock - Refactored version
- * Goals:
- *  - Clear logic, easy to explain in presentation/Q&A
- *  - Blynk V0 is the real lock state: 0 = LOCKED, 1 = UNLOCKED
- *  - No auto-lock after 5 seconds
- *  - LCD is left-aligned with a small indent
- *  - Safer ESP32 pin map, avoiding GPIO2/GPIO4/GPIO12
- ************************************************************/
-
 /*************** BLYNK CONFIG ***************/
 #define BLYNK_TEMPLATE_ID "TMPL6EAL4U-av"
 #define BLYNK_TEMPLATE_NAME "Smart Door Lock"
