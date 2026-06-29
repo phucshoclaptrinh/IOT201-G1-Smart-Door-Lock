@@ -549,6 +549,14 @@ void deleteFingerprint() {
     return;
   }
 
+  showMessage(String("Del ID:") + id + "?", "1=Yes Other=No");
+  char confirm = waitForKey(INPUT_TIMEOUT);
+  if (confirm != '1') {
+    showMessage("CANCELED", "");
+    delay(700);
+    return;
+  }
+
   if (finger.deleteModel(id) == FINGERPRINT_OK) {
     showMessage("DELETED", String("ID: ") + id);
   } else {
