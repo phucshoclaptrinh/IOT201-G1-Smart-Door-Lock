@@ -45,7 +45,6 @@ char pass[] = "phuc0710";
 
 // Blynk virtual pins
 #define VPIN_LOCK_CONTROL V0    // Integer: 0 = locked, 1 = unlocked
-#define VPIN_LOCK_STATUS  V1    // String:  "LOCKED" / "UNLOCKED"
 
 /*************** SYSTEM CONSTANTS ***************/
 const byte LCD_COLS = 20;
@@ -174,7 +173,6 @@ String stars(byte count) {
 void syncBlynkDoorState() {
   if (WiFi.status() == WL_CONNECTED && Blynk.connected()) {
     Blynk.virtualWrite(VPIN_LOCK_CONTROL, doorUnlocked ? 1 : 0);
-    Blynk.virtualWrite(VPIN_LOCK_STATUS, doorUnlocked ? "UNLOCKED" : "LOCKED");
   }
 }
 
