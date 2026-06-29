@@ -115,6 +115,7 @@ bool doorUnlocked = false;     // this is the code-level lock state
 bool lcdAwake = false;
 
 byte failCount = 0;
+byte lockoutCount = 0;          // consecutive lockouts → escalating time
 int lastLockoutSecond = -1;
 
 unsigned long lockoutEnd = 0;
@@ -259,6 +260,7 @@ void setDoorState(bool unlocked) {
 
 void unlockDoor() {
   failCount = 0;
+  lockoutCount = 0;              // reset escalating lockout on successful unlock
   setDoorState(true);
 }
 
@@ -272,8 +274,9 @@ bool isLockedOut() {
 }
 
 void startLockout() {
+  lockoutCount++;
   failCount = 0;
-  lockoutEnd = millis() + LOCKOUT_TIME;
+  lockoutEnd = millis() + (LOCKOUT_TIME * lockoutCount);  // 15s, 30s, 45s...
   lastLockoutSecond = -1;
   lockDoor();
 }
@@ -689,7 +692,7 @@ void handleFingerprint() {
     Serial.println(finger.fingerID);
     unlockDoor();
   } else {
-    registerFailedAttempt("BAD FINGER");
+    registerFailedAttempt("NO MATCH");
     waitForFingerRemoved(2000);
     mode = MODE_IDLE;
     if (!isLockedOut()) {
