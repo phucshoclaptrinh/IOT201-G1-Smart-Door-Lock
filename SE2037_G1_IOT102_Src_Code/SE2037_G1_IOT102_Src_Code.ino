@@ -9,9 +9,9 @@
  ************************************************************/
 
 /*************** BLYNK CONFIG ***************/
-#define BLYNK_TEMPLATE_ID "TMPL6BiI7lqiS"
-#define BLYNK_TEMPLATE_NAME "SmartLock"
-#define BLYNK_AUTH_TOKEN "LxEekShqRrI4mcpiGJ0btzEa7iVnv99i"
+#define BLYNK_TEMPLATE_ID "TMPL6EAL4U-av"
+#define BLYNK_TEMPLATE_NAME "Smart Door Lock"
+#define BLYNK_AUTH_TOKEN "n-J4HWh_y8weymVJ_Mmi8EznLjGRQmpA"
 
 #include <Arduino.h>
 #include <WiFi.h>
