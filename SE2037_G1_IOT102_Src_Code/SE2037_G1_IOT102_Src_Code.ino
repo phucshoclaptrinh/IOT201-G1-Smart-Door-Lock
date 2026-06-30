@@ -78,8 +78,8 @@ char keys[ROWS][COLS] = {
 };
 
 // New organized keypad pin map
-byte rowPins[ROWS] = { 27, 14, 13, 19 };
-byte colPins[COLS] = { 32, 33, 25, 26 };
+byte rowPins[ROWS] = { 32, 33, 25, 26 };
+byte colPins[COLS] = { 27, 14, 13, 19 };
 
 Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 LiquidCrystal_I2C lcd(0x27, LCD_COLS, LCD_ROWS);
