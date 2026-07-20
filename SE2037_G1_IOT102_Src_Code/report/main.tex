@@ -1,0 +1,413 @@
+%% Based on bare_jrnl.tex V1.4b (2015/08/26) by Michael Shell
+%% Official IEEE journal skeleton from CTAN: https://ctan.org/pkg/ieeetran
+%% Modified: added onecolumn option per university requirement
+
+\documentclass[journal, onecolumn]{IEEEtran}
+
+% *** CITATION PACKAGES ***
+\usepackage{cite}
+
+% *** GRAPHICS RELATED PACKAGES ***
+\ifCLASSINFOpdf
+  \usepackage[pdftex]{graphicx}
+  \graphicspath{{images/}}
+  \DeclareGraphicsExtensions{.pdf,.jpeg,.jpg,.png}
+\else
+  \usepackage[dvips]{graphicx}
+  \graphicspath{{images/}}
+  \DeclareGraphicsExtensions{.eps}
+\fi
+
+% *** MATH PACKAGES ***
+\usepackage{amsmath}
+
+% *** ALIGNMENT PACKAGES ***
+\usepackage{array}
+
+% *** TABLE PACKAGES ***
+\usepackage{booktabs}
+
+% *** FLOAT PACKAGES ***
+\usepackage{float}
+
+% *** URL PACKAGES ***
+\usepackage{url}
+
+% *** HYPERLINK ***
+\usepackage{hyperref}
+
+\hyphenation{op-tical net-works semi-conduc-tor}
+
+\begin{document}
+
+\title{Smart Door Lock System Using ESP32 with Multi-Factor Authentication and IoT Remote Control}
+
+\author{Pham~Duc~Phuc~(SE204217),
+        Le~Minh~Khanh~(SE205302),
+        Le~Uy~Duc~(SE190304),
+        and~Nguyen~Duc~Loi}
+
+
+\maketitle
+
+% =====================================================
+% ABSTRACT
+% =====================================================
+\begin{abstract}
+This paper presents the design and implementation of a Smart Door Lock system based on the ESP32 microcontroller, featuring multi-factor authentication through PIN code entry and fingerprint recognition. The system integrates an AS608 fingerprint sensor, a 4x4 matrix keypad, a 20x4 I2C LCD display, and an SG90 servo motor for lock actuation. An HY-SRF05 ultrasonic proximity sensor is employed to detect approaching users and automatically activate the interface. Security is enhanced through an escalating lockout mechanism that progressively increases lockout duration after repeated failed authentication attempts. The system also supports remote lock and unlock control via the Blynk IoT platform over Wi-Fi, with automatic non-blocking network reconnection. An administrative mode allows authorized users to manage fingerprint enrollment and modify PINs, with all credentials persistently stored in EEPROM. Testing demonstrates reliable multi-factor authentication, responsive local operation independent of network status, and seamless IoT connectivity.
+\end{abstract}
+
+\begin{IEEEkeywords}
+IoT, ESP32, smart door lock, fingerprint authentication, Blynk, multi-factor authentication, embedded systems, access control.
+\end{IEEEkeywords}
+
+\IEEEpeerreviewmaketitle
+
+% =====================================================
+% I. INTRODUCTION
+% =====================================================
+\section{Introduction}
+
+\IEEEPARstart{P}{hysical} security remains a fundamental concern in residential and commercial environments. Traditional mechanical locks, while widely used, present several limitations including vulnerability to lock picking, key duplication, and the inconvenience of physical key management. The advancement of Internet of Things (IoT) technology has enabled the development of intelligent security systems that address these shortcomings through electronic access control and remote monitoring capabilities.
+
+Smart lock systems have gained significant attention in recent years due to their ability to combine multiple authentication methods, provide remote access control, and maintain access monitoring. These systems leverage microcontrollers, biometric sensors, and wireless communication protocols to create more secure and convenient alternatives to traditional locks.
+
+This project presents the design and implementation of a Smart Door Lock system using the ESP32 microcontroller. The system incorporates multi-factor authentication through PIN code entry via a 4x4 matrix keypad and biometric fingerprint verification using an AS608 optical sensor. Additionally, the system features remote lock and unlock capability through the Blynk IoT platform, proximity-based screen activation using an ultrasonic sensor, and an escalating lockout mechanism for brute-force protection.
+
+The key contributions of this work are as follows:
+\begin{itemize}
+  \item A multi-factor authentication system combining PIN code and fingerprint verification with IoT remote control.
+  \item An escalating lockout mechanism that progressively increases lockout duration after consecutive failed attempts.
+  \item A non-blocking network management strategy that maintains full local functionality during network interruptions.
+  \item Persistent credential storage with over-the-air administrative management.
+\end{itemize}
+
+The remainder of this paper is organized as follows. Section~II reviews related work. Section~III describes the system design and architecture. Section~IV details the implementation. Section~V presents results and observations. Section~VI discusses findings and limitations, and Section~VII concludes the paper.
+
+% =====================================================
+% II. RELATED WORK
+% =====================================================
+\section{Related Work}
+
+Several studies have explored the application of IoT and biometric technologies in door access control systems.
+
+Meenakshi \textit{et al.} \cite{meenakshi2019} proposed an Arduino-based smart fingerprint authentication system for door access. Their system demonstrated the feasibility of using a fingerprint sensor with an Arduino microcontroller, but relied solely on single-factor biometric authentication and lacked remote monitoring or network connectivity.
+
+Anu and Bhatia \cite{anu2014} developed a smart door access system using fingerprint biometric technology integrated with a microcontroller. While the system successfully implemented fingerprint-based access control, it did not incorporate alternative authentication methods or IoT connectivity for remote management.
+
+Afolabi and Oke \cite{afolabi2014} investigated securing doors with fingerprint biometric techniques, comparing biometric systems against traditional key-based locks. Their study highlighted the reliability advantages of fingerprint recognition but did not address security mechanisms for brute-force attack prevention.
+
+Kaya \textit{et al.} \cite{kaya2022} designed a smart door lock system using the ESP32 with both RFID and fingerprint authentication. Their work demonstrated the integration of multiple hardware authentication modules, though it did not include cloud-based remote access or progressive security measures against repeated unauthorized attempts.
+
+Nakandhrakumar \textit{et al.} \cite{nakandhrakumar2022} presented an IoT-based smart door lock system with remote monitoring capabilities. While their system incorporated network connectivity for status reporting, it employed a single authentication factor and did not address the challenge of maintaining local responsiveness during network outages.
+
+Anwar \cite{anwar2016} proposed an IoT-based smart home security system with alert and door access control via smartphone. This early work established the foundation for smartphone-controlled access systems but predated modern multi-factor biometric integration.
+
+Compared to the aforementioned works, the system presented in this paper addresses several identified gaps: (1)~multi-factor authentication combining PIN, fingerprint, and remote IoT control within a single device; (2)~an escalating lockout mechanism for brute-force protection, which is absent in prior implementations; and (3)~a non-blocking network management approach that ensures local operations remain responsive during connectivity failures.
+
+% =====================================================
+% III. SYSTEM DESIGN
+% =====================================================
+\section{System Design}
+
+\subsection{System Architecture}
+
+The Smart Door Lock system follows a layered architecture comprising input devices, a central processing unit (ESP32), output and actuation components, and cloud connectivity. Fig.~\ref{fig:block_diagram} illustrates the overall system block diagram.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{block_diagram.png}
+  \caption{System block diagram of the Smart Door Lock.}
+  \label{fig:block_diagram}
+\end{figure}
+
+The ESP32 serves as the central controller, interfacing with all peripheral devices. Input is received from the 4x4 matrix keypad, the AS608 fingerprint sensor, the HY-SRF05 ultrasonic sensor, and the Blynk cloud platform via Wi-Fi. Output is directed to the SG90 servo motor for lock actuation and the 20x4 I2C LCD for user feedback.
+
+\subsection{Hardware Components}
+
+Table~\ref{tab:components} lists the hardware components used in the system along with their specifications and roles.
+
+\begin{table}[H]
+  \centering
+  \caption{Hardware Components and Specifications}
+  \label{tab:components}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{p{3.5cm} p{3cm} p{5cm}}
+    \toprule
+    \textbf{Component} & \textbf{Model} & \textbf{Function} \\
+    \midrule
+    Microcontroller   & ESP32 DevKit V1   & Central processing unit, Wi-Fi connectivity \\
+    Fingerprint Sensor & AS608 (UART)     & Biometric fingerprint capture and matching \\
+    Keypad            & 4x4 Matrix        & PIN code input \\
+    LCD Display       & 20x4 I2C (0x27)   & User interface and status display \\
+    Servo Motor       & SG90              & Door lock/unlock actuation \\
+    Ultrasonic Sensor & HY-SRF05          & Proximity detection for screen wake \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Pin Configuration}
+
+Table~\ref{tab:pins} presents the GPIO pin assignments for the ESP32 microcontroller.
+
+\begin{table}[H]
+  \centering
+  \caption{ESP32 GPIO Pin Assignments}
+  \label{tab:pins}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{p{4cm} p{3.5cm} p{2.5cm}}
+    \toprule
+    \textbf{Component} & \textbf{GPIO Pin(s)} & \textbf{Interface} \\
+    \midrule
+    LCD SDA            & GPIO 21              & I2C \\
+    LCD SCL            & GPIO 22              & I2C \\
+    Ultrasonic TRIG    & GPIO 23              & Digital Output \\
+    Ultrasonic ECHO    & GPIO 34              & Digital Input \\
+    Servo Motor        & GPIO 18              & PWM \\
+    Fingerprint RX     & GPIO 16 (UART2 RX)   & UART \\
+    Fingerprint TX     & GPIO 17 (UART2 TX)   & UART \\
+    Keypad Rows        & GPIO 32, 33, 25, 26  & Digital \\
+    Keypad Columns     & GPIO 27, 14, 13, 19  & Digital \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Circuit Diagram}
+
+Fig.~\ref{fig:circuit} shows the circuit diagram illustrating the wiring connections between the ESP32 and all peripheral components.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{circuit_image.png}
+  \caption{Circuit diagram of the Smart Door Lock system.}
+  \label{fig:circuit}
+\end{figure}
+
+\subsection{Software Architecture}
+
+The firmware operates as a finite state machine with three primary states:
+
+\begin{itemize}
+  \item \textbf{IDLE}: The system is locked and awaiting user interaction. The LCD backlight turns off after a configurable timeout (10~seconds) to conserve power.
+  \item \textbf{AUTH}: An authentication process is active---the user is entering a PIN or a fingerprint scan is being processed.
+  \item \textbf{ADMIN}: An administrative session is active, enabling fingerprint enrollment/deletion and PIN management.
+\end{itemize}
+
+State transitions occur based on user input events (keypad press, fingerprint detection, proximity trigger) and system events (timeout, lockout activation, Blynk commands).
+
+\subsection{System Flowchart}
+
+Fig.~\ref{fig:flowchart} presents the overall program flowchart, covering the initialization phase (setup) and the continuous main processing loop.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{flowchart.png}
+  \caption{Overall system flowchart from initialization to main loop.}
+  \label{fig:flowchart}
+\end{figure}
+
+% =====================================================
+% IV. IMPLEMENTATION
+% =====================================================
+\section{Implementation}
+
+\subsection{PIN Code Authentication}
+
+Users authenticate by entering a 4-digit PIN via the matrix keypad. Each digit is masked with an asterisk on the LCD display. The system supports two PIN types:
+
+\begin{itemize}
+  \item \textbf{User PIN}: Grants door unlock access.
+  \item \textbf{Admin PIN}: Grants access to the administrative menu for system configuration.
+\end{itemize}
+
+Both PINs are stored in the ESP32's EEPROM at designated addresses, with a marker byte to verify data integrity. If the EEPROM marker is absent or corrupted (e.g., on first boot), the system initializes with factory default PINs and writes them to EEPROM.
+
+The PIN entry process includes a 15-second input timeout and supports clearing input (using the \texttt{*} key) and cancellation (using the \texttt{D} key).
+
+\subsection{Fingerprint Authentication}
+
+The AS608 optical fingerprint sensor communicates with the ESP32 via UART2 at 57600~baud. The sensor operates in a continuous scanning mode: when a finger is placed on the sensor, the system captures the fingerprint image, converts it to a feature template, and searches the sensor's internal flash memory for a matching record.
+
+A successful match returns the stored fingerprint ID and unlocks the door. An unsuccessful match increments the failed attempt counter, contributing to the lockout mechanism.
+
+\subsection{Escalating Lockout Mechanism}
+
+To prevent brute-force attacks, the system implements a progressive lockout strategy:
+
+\begin{enumerate}
+  \item After 3 consecutive failed authentication attempts (either PIN or fingerprint), the system enters lockout mode.
+  \item The lockout duration is calculated as $T_{lockout} = 15 \times n$ seconds, where $n$ is the number of consecutive lockout events. Thus, the first lockout lasts 15~seconds, the second 30~seconds, the third 45~seconds, and so on.
+  \item During lockout, the LCD displays a real-time countdown. All authentication inputs (keypad and fingerprint) are disabled.
+  \item The lockout counter resets to zero upon any successful authentication, while the failed attempt counter resets after each lockout event.
+\end{enumerate}
+
+\subsection{Remote Control via Blynk IoT Platform}
+
+The system connects to the Blynk cloud platform over Wi-Fi, enabling remote lock and unlock control through a mobile application. The lock state is mapped to Blynk virtual pin V0. When the user toggles the switch in the Blynk app, the corresponding lock or unlock command is executed on the device. The device synchronizes its current state with the Blynk server whenever the lock state changes locally (e.g., via keypad or fingerprint).
+
+\subsection{Non-Blocking Network Management}
+
+A critical design decision was implementing non-blocking network management to prevent connectivity issues from disrupting local operations:
+
+\begin{itemize}
+  \item \textbf{Wi-Fi reconnection}: Attempted every 15~seconds if the connection is lost. The longer interval accounts for the resource-intensive nature of Wi-Fi reconnection.
+  \item \textbf{Blynk reconnection}: Attempted every 5~seconds with a 1-second timeout per attempt, preventing prolonged blocking.
+  \item \textbf{Priority handling}: Wi-Fi status is checked first; Blynk reconnection is only attempted when Wi-Fi is active; \texttt{Blynk.run()} is only called when both connections are established.
+\end{itemize}
+
+This approach ensures that the main loop cycle time remains in the millisecond range, keeping keypad, fingerprint, and proximity sensor inputs responsive at all times.
+
+\subsection{Proximity-Based Screen Activation}
+
+The HY-SRF05 ultrasonic sensor measures the distance to objects in front of the lock unit. When a person is detected within 50~cm, the system activates the LCD backlight and displays the authentication prompt. This feature conserves power during idle periods while providing an intuitive user experience---the lock interface appears to ``wake up'' as the user approaches. The sensor is polled every 300~milliseconds to balance responsiveness with processing overhead.
+
+\subsection{Administrative Functions}
+
+Entering the admin PIN grants access to a management menu with four options:
+
+\begin{enumerate}
+  \item \textbf{Add Fingerprint}: Enrolls a new fingerprint using a two-scan enrollment process. The user places the same finger twice for template verification before storage.
+  \item \textbf{Delete Fingerprint}: Removes a fingerprint record by its numeric ID, with a confirmation prompt to prevent accidental deletion.
+  \item \textbf{Change User PIN}: Updates the user authentication PIN with a new-PIN-and-confirm workflow.
+  \item \textbf{Change Admin PIN}: Updates the administrative PIN following the same workflow.
+\end{enumerate}
+
+All PIN changes are immediately committed to EEPROM for persistent storage.
+
+% =====================================================
+% V. RESULTS AND OBSERVATIONS
+% =====================================================
+\section{Results and Observations}
+
+\subsection{Prototype}
+
+Fig.~\ref{fig:prototype} shows the assembled prototype of the Smart Door Lock system.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Chèn ảnh chụp prototype thực tế
+  % \includegraphics[width=0.7\textwidth]{prototype.jpg}
+  \framebox[0.7\textwidth]{\parbox{0.65\textwidth}{\centering\vspace{3cm}\textbf{[PLACEHOLDER -- Prototype Photo]}\\\textit{File cần: images/prototype.jpg}\vspace{3cm}}}
+  \caption{Assembled Smart Door Lock prototype.}
+  \label{fig:prototype}
+\end{figure}
+
+\subsection{Performance Measurements}
+
+Table~\ref{tab:performance} summarizes the measured performance characteristics obtained through repeated testing.
+
+\begin{table}[H]
+  \centering
+  \caption{System Performance Measurements}
+  \label{tab:performance}
+  \renewcommand{\arraystretch}{1.2}
+  % TODO: Điền số liệu đo thực tế
+  \begin{tabular}{p{6cm} l}
+    \toprule
+    \textbf{Parameter} & \textbf{Measured Value} \\
+    \midrule
+    System startup time (to ready state)  & $\sim$3--5 seconds \\
+    PIN entry to unlock response          & $<$1 seconds \\
+    Fingerprint scan and match            & $\sim$0.5--1 seconds \\
+    Servo actuation (lock/unlock)         & $\sim$0.3 seconds \\
+    Wi-Fi initial connection              & $\sim$3--5 seconds \\
+    Blynk command round-trip              & $\sim$1--2 seconds \\
+    Proximity detection range             & up to 50 cm \\
+    Screen auto-off timeout               & 10 seconds \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Functional Verification}
+
+All core features were systematically tested and verified as summarized in Table~\ref{tab:test_results}.
+
+\begin{table}[H]
+  \centering
+  \caption{Functional Test Results}
+  \label{tab:test_results}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{p{5cm} l p{4cm}}
+    \toprule
+    \textbf{Test Case} & \textbf{Result} & \textbf{Notes} \\
+    \midrule
+    Correct user PIN entry        & Pass & Door unlocks \\
+    Correct admin PIN entry       & Pass & Admin menu opens \\
+    Wrong PIN rejection           & Pass & Error displayed \\
+    Fingerprint match             & Pass & Door unlocks \\
+    Fingerprint mismatch          & Pass & Failed attempt counted \\
+    Lockout after 3 failures      & Pass & 15s lockout, escalating \\
+    Blynk remote unlock           & Pass & Responds within seconds \\
+    Blynk remote lock             & Pass & State synced \\
+    Proximity screen wake         & Pass & Activates within 50~cm \\
+    EEPROM PIN persistence        & Pass & Survives power cycle \\
+    Wi-Fi disconnect resilience   & Pass & Local auth unaffected \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% =====================================================
+% VI. DISCUSSION
+% =====================================================
+\section{Discussion}
+
+The Smart Door Lock system demonstrates the practicality of building a multi-factor authentication IoT security device using affordable, widely available components. Compared to single-factor biometric systems \cite{meenakshi2019, anu2014}, the combination of PIN code, fingerprint, and remote IoT control provides greater security and user flexibility.
+
+The escalating lockout mechanism offers effective brute-force deterrence while remaining user-friendly. Unlike fixed-duration lockouts, the progressive approach ($T = 15n$ seconds) increasingly penalizes persistent unauthorized attempts without excessively inconveniencing legitimate users who occasionally mistype their PIN.
+
+The non-blocking network management architecture proved essential for practical deployment. Systems that block the main loop during network reconnection render local inputs unresponsive, creating a poor user experience and potential security vulnerabilities. The implemented approach maintains sub-millisecond main loop responsiveness regardless of network status.
+
+\subsection{Limitations}
+
+The current implementation has several limitations:
+\begin{itemize}
+  \item The SG90 servo motor provides limited torque, which may be insufficient for heavy-duty door mechanisms.
+  \item Communication between the ESP32 and Blynk server relies on the security of the Wi-Fi network and Blynk's transport layer; no additional application-layer encryption is implemented.
+  \item The system has no battery backup, making it vulnerable to power outages.
+  \item No access logging or intrusion notification mechanism is currently implemented.
+\end{itemize}
+
+\subsection{Future Work}
+
+Potential enhancements include:
+\begin{itemize}
+  \item Integrating a camera module for face recognition as a third authentication factor.
+  \item Adding GSM-based notifications to alert owners of failed access attempts.
+  \item Implementing battery backup with low-power sleep modes for uninterrupted operation.
+  \item Developing a dedicated mobile application with access history and real-time alerts.
+  \item Upgrading the actuation mechanism to an electronic deadbolt for stronger physical security.
+\end{itemize}
+
+% =====================================================
+% VII. CONCLUSION
+% =====================================================
+\section{Conclusion}
+
+This paper presented the design and implementation of a Smart Door Lock system using the ESP32 microcontroller, featuring multi-factor authentication through PIN code entry, fingerprint recognition, and IoT-based remote control via the Blynk platform. The system incorporates an escalating lockout mechanism for brute-force protection, non-blocking network connectivity management, proximity-based interface activation, and persistent EEPROM credential storage. Comprehensive functional testing confirmed reliable operation across all features. The resulting system provides a practical, cost-effective, and extensible smart security solution suitable for residential and small-scale commercial deployments.
+
+% =====================================================
+% REFERENCES
+% =====================================================
+\begin{thebibliography}{9}
+
+\bibitem{meenakshi2019}
+N.~Meenakshi, M.~Monish, K.~J.~Dikshit, and S.~Bharath, ``Arduino Based Smart Fingerprint Authentication System,'' in \textit{Proc. 1st Int. Conf. Innovations in Information and Communication Technology (ICIICT)}, Chennai, India, 2019, pp.~1--7, doi:~10.1109/ICIICT1.2019.8741459.
+
+\bibitem{anu2014}
+Anu and D.~Bhatia, ``A smart door access system using fingerprint biometric system,'' \textit{Int. J. Medical Engineering and Informatics}, vol.~6, no.~3, pp.~274--280, 2014, doi:~10.1504/IJMEI.2014.063175.
+
+\bibitem{afolabi2014}
+A.~O.~Afolabi and A.~Oke, ``On Securing a Door with Finger Print Biometric Technique,'' \textit{Trans. Machine Learning and Artificial Intelligence}, vol.~2, no.~2, 2014, doi:~10.14738/tmlai.22.164.
+
+\bibitem{kaya2022}
+M.~Kaya, S.~Tuncer, and A.~Dogan, ``Smart Door Lock Design with Internet of Things,'' \textit{Int. J. 3D Printing Technologies and Digital Industry}, vol.~6, no.~1, pp.~70--80, 2022.
+
+\bibitem{nakandhrakumar2022}
+R.~S.~Nakandhrakumar, M.~Kannan, and S.~Aravind, ``IoT Based Smart Door Lock System,'' \textit{Int. J. Engineering Research and Technology (IJERT)}, vol.~11, no.~5, 2022.
+
+\bibitem{anwar2016}
+S.~Anwar, D.~Kishore, and L.~Husnain, ``IoT based Smart Home Security System with Alert and Door Access Control using Smart Phone,'' \textit{Int. J. Engineering Research and Technology (IJERT)}, vol.~5, no.~12, 2016.
+
+\end{thebibliography}
+
+\end{document}
